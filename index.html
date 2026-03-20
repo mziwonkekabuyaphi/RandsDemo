@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rands Venue Management OS</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root {
+  --primary: #e30613;
+  --primary-light: #f64b57;
+  --primary-dark: #a0050b;
+  --gray-dark: #555;
+  --dark: #222;
+  --success: #2ecc71;
+}
+body {
+  font-family: 'Montserrat', sans-serif;
+  margin: 0;
+  background: #f4f4f4;
+}
+/* Command bar */
+.command-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  padding: 12px 20px;
+  border-bottom: 1px solid #eee;
+  position: sticky;
+  top: 0;
+  z-index: 999;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+  width: 100%;
+}
+.command-search {
+  position: relative;
+  flex: 0 1 300px;
+}
+.command-search input {
+  width: 100%;
+  padding: 8px 35px 8px 15px;
+  border-radius: 30px;
+  border: 1px solid #e0e0e0;
+  background: #f8f9fa;
+  font-size: 14px;
+}
+.command-search input:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: white;
+  box-shadow: 0 0 0 3px rgba(227,6,19,0.05);
+}
+.command-search::after {
+  content: '\f002';
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #999;
+  font-size: 14px;
+  pointer-events: none;
+}
+.command-right {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+}
+.revenue-box {
+  text-align: right;
+}
+.revenue-box span {
+  font-size: 11px;
+  color: var(--gray-dark);
+  display: block;
+  margin-bottom: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.revenue-box h3 {
+  color: var(--primary);
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.notification {
+  position: relative;
+  font-size: 20px;
+  cursor: pointer;
+  color: #555;
+}
+.notification:hover { color: var(--primary); }
+.notif-count {
+  position: absolute;
+  top: -5px;
+  right: -8px;
+  background: var(--primary);
+  color: white;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 12px;
+  min-width: 18px;
+  text-align: center;
+}
+.staff-user {
+  font-weight: 600;
+  color: var(--dark);
+  background: #f0f0f0;
+  padding: 6px 12px;
+  border-radius: 30px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.staff-user::before {
+  content: '\f2bd';
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  color: var(--primary);
+  font-size: 14px;
+}
+</style>
+</head>
+<body class="login-mode">
+<!-- Login / Staff PIN Card -->
+<div class="login-card">
+  <h2>Welcome to Rands Venue OS</h2>
+  <p>Enter your staff PIN to continue</p>
+  
+  <input type="password" id="staffPin" placeholder="Enter PIN" maxlength="6">
+  <button id="loginBtn">Login</button>
+  
+  <p id="loginMessage" style="color:red; margin-top:8px; font-size:13px;"></p>
+</div>
+
+<style>
+.login-card {
+  max-width: 350px;
+  margin: 120px auto 0;
+  background: white;
+  padding: 25px 30px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+  text-align: center;
+}
+.login-card h2 {
+  margin: 0 0 12px;
+  color: var(--dark);
+}
+.login-card p {
+  margin: 5px 0 15px;
+  color: var(--gray-dark);
+  font-size: 14px;
+}
+.login-card input {
+  width: 100%;
+  padding: 10px 15px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  margin-bottom: 15px;
+  font-size: 14px;
+}
+.login-card button {
+  width: 100%;
+  padding: 10px 15px;
+  border-radius: 8px;
+  border: none;
+  background: var(--primary);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  transition: 0.3s;
+}
+.login-card button:hover {
+  background: var(--primary-dark);
+}
+.login-card.shake {
+  animation: shake 0.4s;
+  border: 1px solid var(--primary);
+}
+
+@keyframes shake {
+  0% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(10px); }
+  60% { transform: translateX(-10px); }
+  80% { transform: translateX(10px); }
+  100% { transform: translateX(0); }
+}
+</style>
+
+<script>
+const correctPin = "123456"; // example PIN
+let attempts = 0;
+const maxAttempts = 3;
+
+document.getElementById("loginBtn").addEventListener("click", () => {
+  const pinInput = document.getElementById("staffPin").value;
+  const card = document.querySelector(".login-card");
+  const msg = document.getElementById("loginMessage");
+  
+  if(pinInput === correctPin){
+    msg.textContent = "";
+    alert("Login successful!"); // replace with dashboard redirect
+    // window.location.href = "dashboard.html";
+  } else {
+    attempts++;
+    msg.textContent = `Wrong PIN. Attempt ${attempts} of ${maxAttempts}`;
+    card.classList.add("shake");
+    setTimeout(() => card.classList.remove("shake"), 400);
+
+    if(attempts >= maxAttempts){
+      msg.textContent = "Account blocked due to 3 wrong attempts!";
+      document.getElementById("loginBtn").disabled = true;
+    }
+  }
+});
+</script>
+<!-- Main Dashboard -->
+<div class="dashboard-container">
+  <!-- Sidebar Navigation -->
+  <aside class="sidebar">
+    <h2>Rands Venue OS</h2>
+    <ul>
+      <li><a href="#">Home</a></li>
+      <li><a href="#">Sales</a></li>
+      <li><a href="#">Refills</a></li>
+      <li><a href="#">Inventory</a></li>
+      <li><a href="#">Reports</a></li>
+      <li><a href="#">Settings</a></li>
+    </ul>
+  </aside>
+
+  <!-- Dashboard Content -->
+  <main class="dashboard-main">
+    <h1>Dashboard</h1>
+
+    <!-- Quick Stats -->
+    <div class="stats-cards">
+      <div class="card">
+        <h3>Total Sales</h3>
+        <p id="totalSales">R0.00</p>
+      </div>
+      <div class="card">
+        <h3>Active Tabs</h3>
+        <p id="activeTabs">0</p>
+      </div>
+      <div class="card">
+        <h3>Refills Pending</h3>
+        <p id="refillsPending">0</p>
+      </div>
+      <div class="card">
+        <h3>Customers</h3>
+        <p id="customersCount">0</p>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+      <button id="addSaleBtn">Add Sale</button>
+      <button id="processRefillBtn">Process Refill</button>
+      <button id="generateReportBtn">Generate Report</button>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="recent-activity">
+      <h2>Recent Transactions</h2>
+      <ul id="activityList">
+        <li>No activity yet.</li>
+      </ul>
+    </div>
+  </main>
+</div>
+
+<style>
+.dashboard-container {
+  display: flex;
+  min-height: 100vh;
+  font-family: Arial, sans-serif;
+}
+.sidebar {
+  width: 220px;
+  background: var(--primary);
+  color: white;
+  padding: 25px 15px;
+}
+.sidebar h2 {
+  text-align: center;
+  margin-bottom: 30px;
+}
+.sidebar ul {
+  list-style: none;
+  padding: 0;
+}
+.sidebar ul li {
+  margin-bottom: 15px;
+}
+.sidebar ul li a {
+  color: white;
+  text-decoration: none;
+  font-weight: 500;
+}
+.dashboard-main {
+  flex: 1;
+  padding: 30px;
+  background: #f5f5f5;
+}
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+  gap: 20px;
+  margin-bottom: 30px;
+}
+.card {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+  text-align: center;
+}
+.card h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: var(--dark);
+}
+.card p {
+  font-size: 20px;
+  font-weight: bold;
+  margin: 0;
+}
+.quick-actions button {
+  padding: 10px 15px;
+  margin-right: 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s;
+}
+.quick-actions button:hover {
+  background: var(--primary-dark);
+}
+.recent-activity {
+  margin-top: 40px;
+}
+.recent-activity ul {
+  list-style: none;
+  padding: 0;
+}
+.recent-activity ul li {
+  padding: 10px 15px;
+  background: white;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+}
+</style>
+
+<script>
+// Dummy data updates for demo
+document.getElementById("addSaleBtn").addEventListener("click", () => {
+  let list = document.getElementById("activityList");
+  let item = document.createElement("li");
+  item.textContent = `Sale added: R${(Math.random()*100).toFixed(2)}`;
+  list.prepend(item);
+  
+  let totalSales = parseFloat(document.getElementById("totalSales").textContent.replace('R',''));
+  totalSales += Math.random()*100;
+  document.getElementById("totalSales").textContent = `R${totalSales.toFixed(2)}`;
+});
+
+document.getElementById("processRefillBtn").addEventListener("click", () => {
+  alert("Refill processed (demo)");
+});
+
+document.getElementById("generateReportBtn").addEventListener("click", () => {
+  alert("Report generated (demo)");
+});
+</script>
+<!-- Refills & Virtual Card Section -->
+<section class="cards-section">
+  <h2>Virtual Cards & Refills</h2>
+
+  <!-- Virtual Cards List -->
+  <div class="cards-list">
+    <div class="card-item">
+      <h3>Card #123456</h3>
+      <p>Balance: R250.00</p>
+      <button class="refill-btn" data-card="123456">Refill</button>
+      <button class="view-btn" data-card="123456">View QR</button>
+    </div>
+    <div class="card-item">
+      <h3>Card #789012</h3>
+      <p>Balance: R75.50</p>
+      <button class="refill-btn" data-card="789012">Refill</button>
+      <button class="view-btn" data-card="789012">View QR</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.cards-section {
+  margin-top: 50px;
+}
+.cards-section h2 {
+  margin-bottom: 20px;
+  color: var(--dark);
+}
+.cards-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.card-item {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  flex: 1 1 200px;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.05);
+}
+.card-item h3 {
+  margin: 0 0 10px;
+}
+.card-item p {
+  margin: 0 0 15px;
+  font-weight: bold;
+}
+.card-item button {
+  padding: 8px 12px;
+  margin-right: 8px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+.refill-btn {
+  background: var(--secondary);
+  color: white;
+}
+.refill-btn:hover {
+  background: var(--secondary-dark);
+}
+.view-btn {
+  background: var(--primary);
+  color: white;
+}
+.view-btn:hover {
+  background: var(--primary-dark);
+}
+</style>
+
+<script>
+// Refill & QR demo actions
+document.querySelectorAll(".refill-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const card = btn.dataset.card;
+    alert(`Refill requested for Card #${card}`);
+  });
+});
+
+document.querySelectorAll(".view-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const card = btn.dataset.card;
+    alert(`Show QR Code for Card #${card} (demo)`);
+  });
+});
+</script>
+<!-- Inventory & Sales Reports Section -->
+<section class="reports-section">
+  <h2>Inventory & Sales</h2>
+
+  <!-- Inventory Table -->
+  <div class="inventory">
+    <h3>Inventory</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Stock</th>
+          <th>Price</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Shisha Mix A</td>
+          <td>120</td>
+          <td>R120</td>
+          <td><button class="sell-btn">Sell</button></td>
+        </tr>
+        <tr>
+          <td>Shisha Mix B</td>
+          <td>80</td>
+          <td>R150</td>
+          <td><button class="sell-btn">Sell</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Sales Reports -->
+  <div class="sales-reports">
+    <h3>Sales Reports</h3>
+    <p>Total Sales Today: <strong>R5,250.00</strong></p>
+    <p>Total Refills: <strong>R1,200.00</strong></p>
+    <p>Active Sessions: <strong>14</strong></p>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <p>© 2026 RandVenueOS. All rights reserved.</p>
+</footer>
+
+<style>
+.reports-section {
+  margin-top: 50px;
+}
+.reports-section h2 {
+  color: var(--dark);
+  margin-bottom: 20px;
+}
+.inventory table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 20px;
+}
+.inventory th, .inventory td {
+  padding: 12px;
+  border: 1px solid #ddd;
+  text-align: left;
+}
+.sell-btn {
+  padding: 6px 10px;
+  background: var(--primary);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.sell-btn:hover {
+  background: var(--primary-dark);
+}
+.sales-reports p {
+  margin: 8px 0;
+}
+footer {
+  margin-top: 60px;
+  padding: 20px 0;
+  text-align: center;
+  background: var(--light-gray);
+  color: #555;
+  border-top: 1px solid #ccc;
+}
+</style>
+
+<script>
+// Sell button demo action
+document.querySelectorAll(".sell-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    alert("Item sold! (Demo action)");
+  });
+});
+</script><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RandVenueOS Dashboard</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+  :root {
+    --primary: #e60000;
+    --primary-dark: #b30000;
+    --light-gray: #f5f5f5;
+    --dark: #333;
+  }
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: #fff;
+    color: var(--dark);
+  }
+  /* Sidebar */
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 220px;
+    height: 100%;
+    background: var(--primary);
+    color: #fff;
+    padding: 20px;
+    box-sizing: border-box;
+  }
+  .sidebar h2 {
+    color: #fff;
+    margin-bottom: 20px;
+  }
+  .sidebar ul {
+    list-style: none;
+    padding: 0;
+  }
+  .sidebar ul li {
+    margin: 15px 0;
+  }
+  .sidebar ul li a {
+    color: #fff;
+    text-decoration: none;
+    display: block;
+  }
+  .sidebar ul li a:hover {
+    text-decoration: underline;
+  }
+  /* Header */
+  header {
+    margin-left: 220px;
+    padding: 20px;
+    background: var(--light-gray);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 {
+    margin: 0;
+  }
+  /* Main content */
+  main {
+    margin-left: 220px;
+    padding: 20px;
+  }
+  .dashboard-stats {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .stat-card {
+    flex: 1 1 200px;
+    background: var(--light-gray);
+    padding: 20px;
+    border-radius: 12px;
+  }
+  /* Sessions */
+  .sessions-section, .customers-section, .reports-section {
+    margin-top: 40px;
+  }
+  .sessions-section h2, .customers-section h2, .reports-section h2 {
+    color: var(--dark);
+    margin-bottom: 20px;
+  }
+  .session, .customer {
+    background: #f0f0f0;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+  }
+  /* Virtual Cards */
+  .virtual-cards {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .card {
+    width: 200px;
+    height: 120px;
+    border-radius: 12px;
+    padding: 12px;
+    color: white;
+    position: relative;
+    background: linear-gradient(135deg, #e60000, #ff4d4d);
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  .card:hover {
+    transform: scale(1.05);
+  }
+  .card .balance {
+    font-size: 18px;
+    font-weight: bold;
+  }
+  /* Inventory & Sales */
+  .inventory table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 20px;
+  }
+  .inventory th, .inventory td {
+    padding: 12px;
+    border: 1px solid #ddd;
+    text-align: left;
+  }
+  .sell-btn {
+    padding: 6px 10px;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .sell-btn:hover {
+    background: var(--primary-dark);
+  }
+  footer {
+    margin-top: 60px;
+    padding: 20px 0;
+    text-align: center;
+    background: var(--light-gray);
+    color: #555;
+    border-top: 1px solid #ccc;
+  }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <h2>RandVenueOS</h2>
+  <ul>
+    <li><a href="#">Dashboard</a></li>
+    <li><a href="#">Sessions</a></li>
+    <li><a href="#">Customers</a></li>
+    <li><a href="#">Virtual Cards</a></li>
+    <li><a href="#">Inventory</a></li>
+    <li><a href="#">Reports</a></li>
+    <li><a href="#">Settings</a></li>
+  </ul>
+</div>
+
+<!-- Header -->
+<header>
+  <h1>Dashboard</h1>
+  <div>User: Admin</div>
+</header>
+
+<!-- Main Content -->
+<main>
+
+<!-- Dashboard Stats -->
+<section class="dashboard-stats">
+  <div class="stat-card">
+    <h3>Total Sessions</h3>
+    <p>14</p>
+  </div>
+  <div class="stat-card">
+    <h3>Active Customers</h3>
+    <p>28</p>
+  </div>
+  <div class="stat-card">
+    <h3>Total Revenue</h3>
+    <p>R5,250</p>
+  </div>
+</section>
+
+<!-- Sessions Section -->
+<section class="sessions-section">
+  <h2>Active Sessions</h2>
+  <div class="session">Session 1: Table 5 - 2 Customers</div>
+  <div class="session">Session 2: Table 3 - 1 Customer</div>
+</section>
+
+<!-- Customers Section -->
+<section class="customers-section">
+  <h2>Customers</h2>
+  <div class="customer">John Doe - VIP</div>
+  <div class="customer">Jane Smith - Regular</div>
+</section>
+
+<!-- Virtual Cards Section -->
+<section class="virtual-cards-section">
+  <h2>Virtual Cards</h2>
+  <div class="virtual-cards">
+    <div class="card">
+      <div>Card #001</div>
+      <div class="balance">R500</div>
+    </div>
+    <div class="card">
+      <div>Card #002</div>
+      <div class="balance">R250</div>
+    </div>
+  </div>
+</section>
+
+<!-- Inventory & Sales Reports Section -->
+<section class="reports-section">
+  <h2>Inventory & Sales</h2>
+
+  <!-- Inventory Table -->
+  <div class="inventory">
+    <h3>Inventory</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Stock</th>
+          <th>Price</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Shisha Mix A</td>
+          <td>120</td>
+          <td>R120</td>
+          <td><button class="sell-btn">Sell</button></td>
+        </tr>
+        <tr>
+          <td>Shisha Mix B</td>
+          <td>80</td>
+          <td>R150</td>
+          <td><button class="sell-btn">Sell</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Sales Reports -->
+  <div class="sales-reports">
+    <h3>Sales Reports</h3>
+    <p>Total Sales Today: <strong>R5,250.00</strong></p>
+    <p>Total Refills: <strong>R1,200.00</strong></p>
+    <p>Active Sessions: <strong>14</strong></p>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <p>© 2026 RandVenueOS. All rights reserved.</p>
+</footer>
+
+<script>
+// Demo Sell Button Action
+document.querySelectorAll(".sell-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    alert("Item sold! (Demo action)");
+  });
+});
+</script>
+
+</main>
+</body>
+</html>
